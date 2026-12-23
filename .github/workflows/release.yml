@@ -1,0 +1,61 @@
+# Tag v*: check, test, build, publish (desktop/packaging-release.md §6).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Version, tag and release notes agree
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml ($version)"
+            exit 1
+          fi
+          .github/release-notes.sh "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: verify-version
+    uses: ./.github/workflows/test.yml
+
+  build:
+    needs: verify-version
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: [verify-version, test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.verify-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: dist
+      - name: Publish
+        run: |
+          set -euo pipefail
+          .github/release-notes.sh "$VERSION" > notes.md
+          cd dist
+          sha256sum *_Installer.exe | tee SHA256SUMS.txt
+          kind=(--latest)
+          case $VERSION in *-*) kind=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${kind[@]}" \
+            --title "PTMGenerator3 $GITHUB_REF_NAME" --notes-file ../notes.md \
+            *_Installer.exe SHA256SUMS.txt

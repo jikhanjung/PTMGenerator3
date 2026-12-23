@@ -1,0 +1,84 @@
+# Builds the Windows installer, with a self-test of the program before and after installing.
+# On demand to try a build; release.yml calls the same steps, so what a release ships was made
+# the way that was tried.
+name: build
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Without this the .exe needs the Visual C++ runtime installed.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the build number is the number of commits
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Build
+        run: |
+          export PTMGENERATOR3_BUILD_NUMBER=$(git rev-list --count HEAD)
+          export PTMGENERATOR3_BUILD_DATE=$(date -u +%F)
+          export PTMGENERATOR3_COMMIT=$(git rev-parse --short HEAD)
+          echo "BUILD_NUMBER=$PTMGENERATOR3_BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)" >> "$GITHUB_ENV"
+          cargo build --release --locked -p ptmgenerator3
+          mkdir -p dist
+          cp target/release/PTMGenerator3.exe dist/
+      - name: Self-test
+        timeout-minutes: 5
+        # Through a pipe, so that bash waits for a program without a console.
+        run: |
+          set -o pipefail
+          dist/PTMGenerator3.exe --self-test screens/built 2>&1 | tee self-test.txt
+          grep -q "self-test PASSED" self-test.txt
+          grep -q "build $BUILD_NUMBER," self-test.txt
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          # From GitHub: jrsoftware.org removes old versions, which breaks a pinned URL.
+          $url = "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe"
+          Invoke-WebRequest -Uri $url -OutFile inno.exe
+          Start-Process -FilePath inno.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -Wait
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $script = Get-Content installer/PTMGenerator3.iss.template -Raw -Encoding utf8
+          $script = $script.Replace("{{VERSION}}", $env:VERSION).
+                            Replace("{{BUILD_NUMBER}}", $env:BUILD_NUMBER).
+                            Replace("{{ROOT}}", "$PWD")
+          Set-Content installer/PTMGenerator3.iss $script -Encoding utf8BOM
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer/PTMGenerator3.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item dist/PTMGenerator3.exe
+      - name: Install it and test what was installed
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $installer = Get-ChildItem dist/*_Installer.exe
+          Start-Process -FilePath $installer.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\PaleoBytes\PTMGenerator3\PTMGenerator3.exe"
+          & $exe --self-test screens/installed 2>&1 | Tee-Object -Variable output
+          if (-not ($output -match "self-test PASSED")) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: screens/
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: dist/*_Installer.exe
+          if-no-files-found: error
+          retention-days: 3

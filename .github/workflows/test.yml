@@ -1,0 +1,60 @@
+# Gating checks on every push and PR (desktop/ci.md §1, §6).
+# smoke: 3 OS x {MSRV, pinned toolchain}: build, test (the window included, without a display).
+# lint: rustfmt + clippy with warnings as errors (pinned toolchain only).
+# audit: RustSec advisories against Cargo.lock.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MSRV: "1.95"
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }}, ${{ matrix.toolchain }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        toolchain: [msrv, pinned]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select toolchain
+        shell: bash
+        run: |
+          if [ "${{ matrix.toolchain }}" = msrv ]; then
+            rustup toolchain install "$MSRV" --profile minimal
+            echo "PLUS=+$MSRV" >> "$GITHUB_ENV"
+          else
+            rustup show active-toolchain || rustup toolchain install
+            echo "PLUS=" >> "$GITHUB_ENV"
+          fi
+      - name: Test
+        shell: bash
+        run: cargo $PLUS test --workspace --locked
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit

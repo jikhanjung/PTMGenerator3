@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.PNG binary
+*.jpg binary
+*.ico binary
+*.ptm binary
+# The capture table has CRLF line ends on every OS; tests compare its bytes.
+*.csv -text

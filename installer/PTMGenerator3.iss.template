@@ -1,0 +1,52 @@
+; Inno Setup script template for PTMGenerator3 (Windows installer).
+; .github/workflows/build.yml fills {{VERSION}}, {{BUILD_NUMBER}} and {{ROOT}} and runs ISCC.
+; Per-user install, so no admin rights and no UAC prompt.
+;
+; Preferences (%LOCALAPPDATA%\PaleoBytes\PTMGenerator3) and logs
+; (%USERPROFILE%\PaleoBytes\PTMGenerator3) are neither installed nor removed here:
+; both must survive an uninstall. Nothing the user cares about is kept under {app}.
+
+[Setup]
+; Never change it: Inno finds the installation to upgrade by it. The same value is in
+; crates/ptmgenerator3-core/src/identity.rs, and a test compares them. Deliberately not
+; PTMGenerator2's, so both can be installed side by side. The doubled brace is Inno's escape.
+AppId={{22C698CA-27BF-4201-BCA0-B86882843224}
+AppName=PTMGenerator3
+AppVersion={{VERSION}}
+AppPublisher=PaleoBytes
+AppPublisherURL=https://github.com/jikhanjung/PTMGenerator3
+AppSupportURL=https://github.com/jikhanjung/PTMGenerator3/issues
+AppUpdatesURL=https://github.com/jikhanjung/PTMGenerator3/releases
+; {userpf} is %LOCALAPPDATA%\Programs. Requires Inno Setup 6.3 or newer.
+DefaultDirName={userpf}\PaleoBytes\PTMGenerator3
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+DisableProgramGroupPage=yes
+LicenseFile={{ROOT}}\LICENSE
+SetupIconFile={{ROOT}}\assets\PTMGenerator3.ico
+UninstallDisplayIcon={app}\PTMGenerator3.exe
+OutputDir={{ROOT}}\dist
+; Solid LZMA trips antivirus heuristics more often.
+Compression=lzma/normal
+SolidCompression=no
+WizardStyle=modern
+OutputBaseFilename=PTMGenerator3_v{{VERSION}}_build{{BUILD_NUMBER}}_Installer
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+
+[Files]
+Source: "{{ROOT}}\dist\PTMGenerator3.exe"; DestDir: "{app}"
+Source: "{{ROOT}}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
+
+[Icons]
+Name: "{userprograms}\PaleoBytes\PTMGenerator3"; Filename: "{app}\PTMGenerator3.exe"
+Name: "{userdesktop}\PTMGenerator3"; Filename: "{app}\PTMGenerator3.exe"; Tasks: desktopicon
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Run]
+Filename: "{app}\PTMGenerator3.exe"; Description: "{cm:LaunchProgram,PTMGenerator3}"; Flags: postinstall shellexec nowait skipifsilent

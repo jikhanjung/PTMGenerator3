@@ -1,0 +1,26 @@
+[package]
+name = "ptmgenerator3-core"
+description = "PTMGenerator3 core: capture policy, serial protocol, file formats and the PTM fit, without any GUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+csv = "1.4.0"
+dirs = "7.0.0"
+encoding_rs = "0.8.44"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "rayon"] }
+rayon = "1.12.0"
+serde_json = "1.0.157"
+serialport = { version = "4.10.1", default-features = false }
+
+[dev-dependencies]
+proptest = "1.12.0"
+tempfile = "3.27.0"

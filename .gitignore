@@ -1,0 +1,13 @@
+# build output
+/target/
+/dist/
+/installer/PTMGenerator3.iss
+/installer/Output/
+# secrets
+.env
+.env.*
+# shared guides link (never committed; see CLAUDE.md)
+.guides
+# local logs and scratch
+*.log
+.DS_Store

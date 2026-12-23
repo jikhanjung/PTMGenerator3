@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+members = ["crates/ptmgenerator3-core", "crates/ptmgenerator3"]
+
+[workspace.package]
+# The one place the version lives (desktop/packaging-release.md §5).
+# crates/ptmgenerator3/tests/version.rs checks that CHANGELOG.md has a section for it.
+version = "0.1.0-alpha.1"
+edition = "2024"
+# Minimum supported Rust version: what eframe 0.38 needs. CI builds with it too.
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/jikhanjung/PTMGenerator3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+lto = "thin"
+
+# Decoding a full-size photograph is unusably slow without optimisation. Only the decoders:
+# optimising every dependency of the window makes a first build take a quarter of an hour.
+[profile.dev.package]
+image.opt-level = 2
+zune-jpeg.opt-level = 2
+zune-core.opt-level = 2
+png.opt-level = 2
+fdeflate.opt-level = 2
+miniz_oxide.opt-level = 2

@@ -1,0 +1,5 @@
+# Pinned toolchain: rustfmt and clippy versions follow it, locally and in CI (desktop/code-quality.md §1).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
