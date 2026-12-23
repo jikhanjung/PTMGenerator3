@@ -7,6 +7,8 @@ use ptmgenerator3_core::serial::PortInfo;
 use ptmgenerator3_core::settings::{MAX_ADJUSTMENT, MAX_POLLING_SECONDS, MAX_RETRIES, Settings};
 use ptmgenerator3_core::{build_info, identity};
 
+use crate::theme;
+
 /// Shows a modal dialog. `content` returns the answer once there is one; Escape and a click
 /// beside the dialog give `dismissed`.
 fn modal<T>(
@@ -16,22 +18,30 @@ fn modal<T>(
     dismissed: Option<T>,
     content: impl FnOnce(&mut egui::Ui) -> Option<T>,
 ) -> Option<T> {
-    let response = Modal::new(Id::unique(id)).show(ctx, |ui| {
-        ui.set_max_width(460.0);
+    let frame = egui::Frame::window(&ctx.global_style()).inner_margin(24);
+    let response = Modal::new(Id::unique(id)).frame(frame).show(ctx, |ui| {
+        ui.set_width(440.0);
         ui.heading(title);
-        ui.add_space(8.0);
+        ui.add_space(10.0);
         content(ui)
     });
     let closed = dismissed.is_some() && response.should_close();
     response.inner.or(if closed { dismissed } else { None })
 }
 
+/// The buttons of a dialog, at its lower right; the first one added is the rightmost.
+fn buttons<T>(ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui) -> T) -> T {
+    ui.add_space(18.0);
+    let size = egui::vec2(ui.available_width(), 34.0);
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, layout, content).inner
+}
+
 /// Two buttons; true for the first. The second is the safe one and has the keyboard.
 fn proceed_or_cancel(ui: &mut egui::Ui, proceed: &str, cancel: &str) -> Option<bool> {
-    ui.add_space(12.0);
-    ui.horizontal(|ui| {
-        let proceed = ui.button(proceed).clicked();
-        let cancel = ui.button(cancel);
+    buttons(ui, |ui| {
+        let cancel = theme::button(ui, cancel, true);
+        let proceed = theme::button(ui, proceed, true).clicked();
         if ui.memory(|m| m.focused().is_none()) {
             cancel.request_focus();
         }
@@ -41,7 +51,6 @@ fn proceed_or_cancel(ui: &mut egui::Ui, proceed: &str, cancel: &str) -> Option<b
             _ => None,
         }
     })
-    .inner
 }
 
 /// Whether to run without the controller. Nothing would be photographed, so no is the default.
@@ -88,8 +97,10 @@ pub fn confirm_quit(ctx: &egui::Context, language: Language) -> Option<bool> {
 pub fn error(ctx: &egui::Context, language: Language, text: &str) -> bool {
     modal(ctx, "error", language.text("Error"), Some(()), |ui| {
         ui.label(text);
-        ui.add_space(12.0);
-        ui.button(language.text("OK")).clicked().then_some(())
+        let ok = buttons(ui, |ui| {
+            theme::primary_button(ui, language.text("OK"), true)
+        });
+        ok.clicked().then_some(())
     })
     .is_some()
 }
@@ -108,10 +119,11 @@ pub fn fitting(
             text,
             &[("done", &done.to_string()), ("count", &of.to_string())],
         ));
-        ui.add(egui::ProgressBar::new(done as f32 / of.max(1) as f32));
-        ui.add_space(12.0);
-        let button = ui.add_enabled(!cancelled, egui::Button::new(t("Cancel")));
-        button.clicked().then_some(())
+        ui.add_space(4.0);
+        let progress = egui::ProgressBar::new(done as f32 / of.max(1) as f32);
+        ui.add(progress.fill(theme::LAMP).desired_height(8.0));
+        let cancel = buttons(ui, |ui| theme::button(ui, t("Cancel"), !cancelled));
+        cancel.clicked().then_some(())
     })
     .is_some()
 }
@@ -123,25 +135,29 @@ pub enum AboutAnswer {
 
 pub fn about(ctx: &egui::Context, language: Language) -> Option<AboutAnswer> {
     let t = |text| language.text(text);
-    modal(ctx, "about", t("About"), Some(AboutAnswer::Close), |ui| {
-        ui.label(RichText::new(identity::APP_NAME).strong().size(18.0));
-        ui.label(identity::TAGLINE);
-        ui.label(build_info::summary());
-        ui.add_space(8.0);
-        ui.label(identity::VENDOR);
-        ui.label(identity::COPYRIGHT);
-        let licence = t("Distributed under the terms of the {licence} License.");
-        ui.label(fill(licence, &[("licence", identity::LICENSE)]));
-        ui.hyperlink(identity::HOMEPAGE);
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.button(t("Copy diagnostics")).clicked() {
-                return Some(AboutAnswer::CopyDiagnostics);
-            }
-            ui.button(t("OK")).clicked().then_some(AboutAnswer::Close)
-        })
-        .inner
-    })
+    modal(
+        ctx,
+        "about",
+        identity::APP_NAME,
+        Some(AboutAnswer::Close),
+        |ui| {
+            ui.label(identity::TAGLINE);
+            ui.label(RichText::new(build_info::summary()).weak());
+            ui.add_space(10.0);
+            ui.label(identity::VENDOR);
+            ui.label(identity::COPYRIGHT);
+            let licence = t("Distributed under the terms of the {licence} License.");
+            ui.label(fill(licence, &[("licence", identity::LICENSE)]));
+            ui.hyperlink(identity::HOMEPAGE);
+            buttons(ui, |ui| {
+                let ok = theme::primary_button(ui, t("OK"), true).clicked();
+                if theme::button(ui, t("Copy diagnostics"), true).clicked() {
+                    return Some(AboutAnswer::CopyDiagnostics);
+                }
+                ok.then_some(AboutAnswer::Close)
+            })
+        },
+    )
 }
 
 /// The preferences being edited. Nothing changes until OK.
@@ -177,7 +193,7 @@ impl PreferencesForm {
                 let mut answer = None;
                 egui::Grid::new("form")
                     .num_columns(2)
-                    .spacing([24.0, 8.0])
+                    .spacing([24.0, 12.0])
                     .show(ui, |ui| {
                         ui.label(t("Language"));
                         let chosen = &mut self.settings.language;
@@ -228,12 +244,11 @@ impl PreferencesForm {
                                 .suffix("°"),
                         );
                     });
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if ui.button(t("OK")).clicked() {
+                buttons(ui, |ui| {
+                    if theme::primary_button(ui, t("OK"), true).clicked() {
                         answer = Some(FormAnswer::Accept);
                     }
-                    if ui.button(t("Cancel")).clicked() {
+                    if theme::button(ui, t("Cancel"), true).clicked() {
                         answer = Some(FormAnswer::Cancel);
                     }
                 });
@@ -256,7 +271,8 @@ impl PreferencesForm {
             .as_deref()
             .map_or(none.to_owned(), |name| self.port_label(name));
         egui::ComboBox::from_id_salt("port")
-            .width(240.0)
+            .width(200.0)
+            .truncate()
             .selected_text(shown)
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut self.settings.serial_port, None, none);

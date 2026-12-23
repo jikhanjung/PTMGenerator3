@@ -2,6 +2,8 @@
 
 pub mod app;
 mod dialogs;
+mod dome;
 mod fitting;
 mod preview;
 pub mod self_test;
+mod theme;

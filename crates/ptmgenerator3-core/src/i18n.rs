@@ -68,8 +68,7 @@ pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
 
 #[rustfmt::skip]
 pub const KOREAN: &[(&str, &str)] = &[
-    ("Directory", "디렉토리"),
-    ("Open Directory", "디렉토리 열기"),
+    ("Open Folder", "폴더 열기"),
     ("Preferences", "설정"),
     ("About", "정보"),
     ("File", "파일"),
@@ -82,7 +81,7 @@ pub const KOREAN: &[(&str, &str)] = &[
     ("Pause", "일시정지"),
     ("Continue", "계속"),
     ("Stop", "촬영 중지"),
-    ("Generate PTM", "PTM파일 만들기"),
+    ("Generate PTM", "PTM 만들기"),
     ("Paused", "일시정지됨"),
     ("Continued", "다시 시작됨"),
     (
@@ -91,8 +90,18 @@ pub const KOREAN: &[(&str, &str)] = &[
     ),
     ("Stopped", "중지됨"),
     ("Image files not found or not enough images in the directory.", "사진 파일이 없거나 너무 적습니다."),
-    ("Include", "포함"),
-    ("Filename", "파일명"),
+    ("{count} of {total} photographed", "{total}장 중 {count}장 촬영됨"),
+    ("Dome", "돔"),
+    ("No photograph", "사진 없음"),
+    ("Use this photograph", "이 사진 사용"),
+    ("Connect the dome", "돔을 연결하세요"),
+    ("Choose the port its controller is plugged into.", "컨트롤러가 꽂힌 포트를 선택하세요."),
+    ("Choose the port", "포트 선택"),
+    ("Ready to photograph", "촬영 준비가 됐습니다"),
+    (
+        "Open the folder your camera software saves to, then take all pictures.",
+        "카메라 프로그램이 사진을 저장하는 폴더를 연 다음 전체 촬영을 누르세요.",
+    ),
     ("No serial port configured", "시리얼 포트가 설정되지 않았습니다"),
     ("No serial port", "시리얼 포트 없음"),
     ("No serial port is configured, so the LEDs and the camera shutter cannot be triggered. Nothing will be photographed.\n\nChoose the controller's port in Edit › Preferences, or continue anyway to try out the interface without hardware.", "시리얼 포트가 설정되지 않아 LED와 카메라 셔터를 제어할 수 없습니다. 촬영은 이루어지지 않습니다.\n\n편집 › 설정에서 컨트롤러의 포트를 지정하거나, 하드웨어 없이 화면만 확인하려면 그대로 진행하세요."),

@@ -12,7 +12,7 @@ it starts and reads its capture folders.
 ## Use
 
 1. Choose the controller's port in **Edit › Preferences**.
-2. **Open Directory**: the folder your camera software saves to. A dated subfolder is found by itself.
+2. **Open Folder**: the folder your camera software saves to. A dated subfolder is found by itself.
 3. **Take All Pictures**. Uncheck what should not be used; select rows and **Retake Picture** to
    repeat them.
 4. **Generate PTM**.
@@ -33,4 +33,5 @@ The controller firmware is `PTMController/` in the PTMGenerator repository.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE`. The bundled font, Pretendard, is under the SIL Open Font License
+(`assets/fonts/Pretendard-LICENSE.txt`).

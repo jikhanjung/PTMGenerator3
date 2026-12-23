@@ -88,6 +88,10 @@ impl Preview {
         self.shown = Shown::Nothing;
     }
 
+    pub fn is_empty(&self) -> bool {
+        matches!(self.shown, Shown::Nothing)
+    }
+
     pub fn is_ready(&self) -> bool {
         matches!(self.shown, Shown::Picture(_))
     }
@@ -110,6 +114,16 @@ impl Preview {
     }
 
     pub fn ui(&self, ui: &mut egui::Ui, language: Language) {
+        if let Some(name) = self.wanted.as_ref().and_then(|path| path.file_name()) {
+            let name = egui::RichText::new(name.to_string_lossy()).weak();
+            egui::Panel::bottom("caption")
+                .frame(egui::Frame::new().inner_margin(egui::Margin {
+                    top: 12,
+                    ..Default::default()
+                }))
+                .show_separator_line(false)
+                .show(ui, |ui| ui.vertical_centered(|ui| ui.label(name)));
+        }
         ui.centered_and_justified(|ui| match &self.shown {
             Shown::Nothing => {}
             Shown::Loading => {

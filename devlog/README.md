@@ -9,3 +9,4 @@ plans. `author` is the lower-case account name, `title` English snake_case, numb
 ## Index
 
 - [20261223_jikhanjung_001_port_from_ptmgenerator2.md](20261223_jikhanjung_001_port_from_ptmgenerator2.md): 사용자 결정 네 가지, PTMGenerator2 포팅, 다르게 만든 것과 확인한 것
+- [20261223_jikhanjung_002_ui_redesign.md](20261223_jikhanjung_002_ui_redesign.md): 화면 재설계: 돔 지도, 어두운 무채색, 지금 할 수 있는 동작만

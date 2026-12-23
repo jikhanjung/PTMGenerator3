@@ -17,7 +17,8 @@ What was decided and why: `devlog/20261223_jikhanjung_001_port_from_ptmgenerator
   - `serial`, `images` (finding and decoding), `capture_table` (`image_data.csv`), `lights`
   - `fit`, `ptm`, `generate`: photographs to `.ptm` and `.lp`
   - `settings`, `preferences`, `paths`, `logging`, `i18n`, `identity`, `build_info`, `self_test`
-- `crates/ptmgenerator3/`: the window. `app` (state and layout), `dialogs`, `preview`, `fitting`,
+- `crates/ptmgenerator3/`: the window. `app` (state and layout), `theme` (all colours and
+  type), `dome` (the lamps seen from above), `dialogs`, `preview`, `fitting`,
   `self_test` (`--self-test DIR` opens the real window and checks what was drawn).
 - `installer/`: Inno Setup template, filled in by `.github/workflows/build.yml`.
 
@@ -35,6 +36,9 @@ What was decided and why: `devlog/20261223_jikhanjung_001_port_from_ptmgenerator
   keys: never change them after the first release. The AppId is not PTMGenerator2's, on purpose.
 - **Version** lives only in the root `Cargo.toml`; a bump needs a `## [x.y.z]` section in
   `CHANGELOG.md` (tested).
+- **Looks** come from `theme.rs`. Always dark and untinted grey: the screen is next to the capture,
+  and photographs are judged on it. Amber is light and the one next action, blue is selection.
+  Only actions that apply now are shown, and one of them is primary.
 - **Texts**: English in the source, Korean in `i18n.rs`. A test fails on a missing or leftover one.
 - `unsafe` is forbidden. No `unwrap`/`expect` outside tests.
 - Set `PTMGENERATOR3_CONFIG_DIR` and `PTMGENERATOR3_DATA_DIR` when running it for a trial, or it

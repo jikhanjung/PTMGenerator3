@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Align, Key, Modifiers, ViewportCommand};
+use eframe::egui::{self, Align, Key, Modifiers, RichText, ViewportCommand};
 use egui_extras::{Column, TableBuilder};
 use ptmgenerator3_core::capture_session::StepEvent;
 use ptmgenerator3_core::capture_table::{
@@ -19,8 +19,10 @@ use ptmgenerator3_core::settings::Settings;
 use ptmgenerator3_core::{VERSION, build_info, identity, paths};
 
 use crate::dialogs::{self, AboutAnswer, FormAnswer, PreferencesForm};
+use crate::dome::{self, Lamp};
 use crate::fitting::{FitJob, Outcome};
 use crate::preview::Preview;
+use crate::theme;
 
 /// How long a message stays in the status bar.
 const BRIEF: Duration = Duration::from_secs(2);
@@ -103,6 +105,8 @@ pub struct App {
     run: Run,
     /// How many shots the present run is about.
     planned: usize,
+    /// The lamp that is on.
+    firing: Option<usize>,
     /// The folder the user chose; watched with everything beneath it until a shot lands.
     monitor_root: PathBuf,
     /// The folder shots are arriving in, discovered from the first one. Tethering software
@@ -124,6 +128,7 @@ pub struct App {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, parts: Parts) -> Self {
+        theme::install(&cc.egui_ctx);
         let settings = Settings::load(&parts.preferences);
         let graphics = cc
             .wgpu_render_state
@@ -139,6 +144,7 @@ impl App {
             parts,
             run: Run::Idle,
             planned: 0,
+            firing: None,
             monitor_root: paths::home(),
             capture_directory: None,
             slots: Vec::new(),
@@ -230,6 +236,13 @@ impl App {
     }
 
     fn handle(&mut self, event: Event) {
+        self.firing = match &event {
+            Event::Step {
+                led,
+                event: StepEvent::Preparing | StepEvent::Waiting | StepEvent::Retaking,
+            } => Some(*led),
+            _ => None,
+        };
         match event {
             Event::ControllerUnavailable { plan, reason } => {
                 self.run = Run::Idle;
@@ -368,7 +381,7 @@ impl App {
     }
 
     fn open_directory(&mut self) {
-        let picked = (self.parts.dialogs.pick_folder)(self.t("Open Directory"), &self.monitor_root);
+        let picked = (self.parts.dialogs.pick_folder)(self.t("Open Folder"), &self.monitor_root);
         let Some(directory) = picked else { return };
         self.monitor_root = directory;
         // A previous run's folder is not this run's folder.
@@ -516,10 +529,11 @@ impl App {
 
     // -- the window ---------------------------------------------------------
 
-    fn menu(&mut self, ui: &mut egui::Ui) {
+    /// The menus, and the folder all of this is about.
+    fn top_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(self.t("File"), |ui| {
-                let open = egui::Button::new(self.t("Open Directory"))
+                let open = egui::Button::new(self.t("Open Folder"))
                     .shortcut_text(ui.ctx().format_shortcut(&OPEN));
                 if ui.add_enabled(self.idle(), open).clicked() {
                     self.open_directory();
@@ -538,123 +552,81 @@ impl App {
                     self.dialogs.push(Dialog::About);
                 }
             });
-        });
-    }
-
-    fn directory_row(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(self.t("Directory"));
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                let open = egui::Button::new(self.t("Open Directory"));
+                // Menus have flat, narrow buttons; this is an ordinary one.
+                ui.set_style(ui.ctx().global_style());
+                let open = egui::Button::new(self.t("Open Folder"));
                 if ui.add_enabled(self.idle(), open).clicked() {
                     self.open_directory();
                 }
-                // Read only, but it can be selected and copied.
-                let mut shown = self.monitor_root.display().to_string();
-                ui.add(
-                    egui::TextEdit::singleline(&mut shown.as_str()).desired_width(f32::INFINITY),
-                )
-                .on_hover_text(std::mem::take(&mut shown));
+                // Once shots land in a subfolder, that is the one that matters.
+                let path = self.working_directory().display().to_string();
+                ui.add(egui::Label::new(path).truncate().halign(Align::RIGHT));
             });
         });
     }
 
-    fn buttons(&mut self, ui: &mut egui::Ui) {
-        let idle = self.idle();
-        ui.columns(6, |columns| {
-            let mut button = |column: usize, text: &str, enabled: bool| {
-                let ui = &mut columns[column];
-                let size = egui::vec2(ui.available_width(), 28.0);
-                ui.vertical_centered_justified(|ui| {
-                    ui.add_enabled(enabled, egui::Button::new(text).min_size(size))
-                })
-                .inner
-                .clicked()
-            };
-            if button(0, self.t("Test Shot"), idle) {
-                self.start(RunKind::Test);
-            }
-            if button(1, self.t("Take All Pictures"), idle) {
-                self.start(RunKind::All);
-            }
-            if button(
-                2,
-                self.t("Retake Picture"),
-                idle && !self.selected.is_empty(),
-            ) {
-                self.start(RunKind::Retake);
-            }
-            let (text, command, possible) = match self.run {
-                Run::Paused(_) => ("Continue", Command::Continue, true),
-                Run::Running(kind) => ("Pause", Command::Pause, kind != RunKind::Test),
-                Run::Idle | Run::Starting => ("Pause", Command::Pause, false),
-            };
-            if button(3, self.t(text), possible) {
-                self.send(command);
-            }
-            if button(4, self.t("Stop"), self.run != Run::Idle) {
-                self.send(Command::Stop);
-            }
-            if button(5, self.t("Generate PTM"), idle) {
-                self.generate(columns[5].ctx());
-            }
-        });
-    }
-
-    fn table(&mut self, ui: &mut egui::Ui) {
-        let mut clicked = None;
-        let row_height = ui.text_style_height(&egui::TextStyle::Body) + 6.0;
-        let (include, filename) = (self.t("Include"), self.t("Filename"));
-        let mut builder = TableBuilder::new(ui)
-            .striped(true)
-            .sense(egui::Sense::click())
-            .auto_shrink(false)
-            .column(Column::exact(32.0))
-            .column(Column::auto().at_least(56.0))
-            .column(Column::remainder().clip(true));
-        if let Some(row) = self.scroll_to.take() {
-            builder = builder.scroll_to_row(row, None);
-        }
-        builder
-            .header(22.0, |mut header| {
-                for title in ["#", include, filename] {
-                    header.col(|ui| {
-                        ui.strong(title);
-                    });
-                }
-            })
-            .body(|body| {
-                body.rows(row_height, self.slots.len(), |mut row| {
-                    let index = row.index();
-                    let slot = &mut self.slots[index];
-                    row.set_selected(self.selected.contains(&index));
-                    let captured = slot.captured();
-                    row.col(|ui| {
-                        ui.add(egui::Label::new((index + 1).to_string()).selectable(false));
-                    });
-                    row.col(|ui| {
-                        // There is nothing to include of a shot that never arrived.
-                        ui.add_enabled(captured, egui::Checkbox::without_text(&mut slot.include));
-                    });
-                    row.col(|ui| {
-                        ui.add(
-                            egui::Label::new(&slot.filename)
-                                .selectable(false)
-                                .truncate(),
-                        );
-                    });
-                    if row.response().clicked() {
-                        clicked = Some(index);
+    /// What can be done now. Only that: a button that cannot apply is not there.
+    fn actions(&mut self, ui: &mut egui::Ui) {
+        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+            match self.run {
+                Run::Idle => {
+                    let idle = self.idle();
+                    let photographed = self.slots.iter().any(CaptureSlot::usable);
+                    // Without a port, choosing one comes first.
+                    let ready = self.settings.serial_port.is_some();
+                    let ptm = self.t("Generate PTM");
+                    let generate = match photographed {
+                        true => theme::primary_button(ui, ptm, idle),
+                        false => theme::button(ui, ptm, false),
+                    };
+                    if generate.clicked() {
+                        self.generate(ui.ctx());
                     }
-                });
+                    let all = self.t("Take All Pictures");
+                    let take_all = match ready && !photographed {
+                        true => theme::primary_button(ui, all, idle),
+                        false => theme::button(ui, all, idle),
+                    };
+                    if take_all.clicked() {
+                        self.start(RunKind::All);
+                    }
+                    let selected = !self.selected.is_empty();
+                    if selected && theme::button(ui, self.t("Retake Picture"), idle).clicked() {
+                        self.start(RunKind::Retake);
+                    }
+                    if theme::button(ui, self.t("Test Shot"), idle).clicked() {
+                        self.start(RunKind::Test);
+                    }
+                }
+                Run::Paused(_) => {
+                    if theme::primary_button(ui, self.t("Continue"), true).clicked() {
+                        self.send(Command::Continue);
+                    }
+                    self.stop_button(ui);
+                }
+                Run::Running(kind) => {
+                    if kind != RunKind::Test && theme::button(ui, self.t("Pause"), true).clicked() {
+                        self.send(Command::Pause);
+                    }
+                    self.stop_button(ui);
+                }
+                Run::Starting => self.stop_button(ui),
+            }
+            // What is left of the bar tells what is happening.
+            ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
+                self.status(ui)
             });
-        if let Some(row) = clicked {
-            let modifiers = ui.input(|i| i.modifiers);
-            self.select(row, modifiers);
+        });
+    }
+
+    fn stop_button(&self, ui: &mut egui::Ui) {
+        if theme::button(ui, self.t("Stop"), true).clicked() {
+            self.send(Command::Stop);
         }
     }
 
-    fn status_bar(&mut self, ui: &mut egui::Ui) {
+    fn status(&mut self, ui: &mut egui::Ui) {
         let now = Instant::now();
         if let Some((_, until)) = &self.status {
             if *until <= now {
@@ -663,8 +635,130 @@ impl App {
                 ui.ctx().request_repaint_after(*until - now);
             }
         }
-        // A space, so that the bar keeps its height.
-        ui.label(self.status.as_ref().map_or(" ", |(text, _)| text));
+        if let Some((text, _)) = &self.status {
+            ui.add(egui::Label::new(text).truncate());
+        }
+    }
+
+    fn lamps(&self) -> Vec<Lamp> {
+        let mut lamps = vec![Lamp::Waiting; self.settings.number_of_leds];
+        for slot in &self.slots {
+            if let Some(lamp) = lamps.get_mut(slot.led_index) {
+                *lamp = match (slot.captured(), slot.include) {
+                    (false, _) => Lamp::Missing,
+                    (true, false) => Lamp::LeftOut,
+                    (true, true) => Lamp::Captured,
+                };
+            }
+        }
+        if let Some(lamp) = self.firing.and_then(|led| lamps.get_mut(led)) {
+            *lamp = Lamp::Firing;
+        }
+        lamps
+    }
+
+    fn dome(&mut self, ui: &mut egui::Ui) {
+        // Leaves room for the table in a low window.
+        let side = ui.available_width().min(ui.available_height() * 0.5);
+        let lamps = self.lamps();
+        let row_of = |led| self.slots.iter().position(|s| s.led_index == led);
+        let chosen = |led| row_of(led).is_some_and(|row| self.selected.contains(&row));
+        let turn = self.settings.light_position_adjustment;
+        let (response, pointed) = ui
+            .vertical_centered(|ui| dome::show(ui, self.t("Dome"), side, turn, &lamps, chosen))
+            .inner;
+        let clicked = pointed.filter(|_| response.clicked()).and_then(row_of);
+        if let Some(row) = clicked {
+            self.select(row, ui.input(|i| i.modifiers));
+            self.scroll_to = Some(row);
+        }
+        let taken = self
+            .slots
+            .iter()
+            .filter(|s| s.captured())
+            .count()
+            .to_string();
+        let of = lamps.len().to_string();
+        let text = fill(
+            self.t("{count} of {total} photographed"),
+            &[("count", &taken), ("total", &of)],
+        );
+        ui.vertical_centered(|ui| ui.label(RichText::new(text).family(theme::semibold())));
+    }
+
+    fn table(&mut self, ui: &mut egui::Ui) {
+        let mut clicked = None;
+        let no_photograph = self.t("No photograph");
+        let mut builder = TableBuilder::new(ui)
+            .cell_layout(egui::Layout::left_to_right(Align::Center))
+            .sense(egui::Sense::click())
+            .auto_shrink(false)
+            // The table gives way in a low window, not the buttons below it.
+            .min_scrolled_height(0.0)
+            .column(Column::exact(30.0))
+            .column(Column::exact(28.0))
+            .column(Column::remainder().clip(true));
+        if let Some(row) = self.scroll_to.take() {
+            builder = builder.scroll_to_row(row, None);
+        }
+        let include = self.t("Use this photograph");
+        builder.body(|body| {
+            body.rows(28.0, self.slots.len(), |mut row| {
+                let index = row.index();
+                let slot = &mut self.slots[index];
+                row.set_selected(self.selected.contains(&index));
+                let captured = slot.captured();
+                row.col(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        let number = RichText::new((slot.led_index + 1).to_string()).weak();
+                        ui.add(egui::Label::new(number).selectable(false));
+                    });
+                });
+                row.col(|ui| {
+                    // There is nothing to use of a shot that never arrived.
+                    ui.add_enabled(captured, egui::Checkbox::without_text(&mut slot.include))
+                        .on_hover_text(include);
+                });
+                row.col(|ui| {
+                    let text = match (captured, slot.include) {
+                        (true, true) => RichText::new(&slot.filename),
+                        (true, false) => RichText::new(&slot.filename).weak(),
+                        (false, _) => RichText::new(no_photograph).color(theme::MISSING),
+                    };
+                    ui.add(egui::Label::new(text).selectable(false).truncate());
+                });
+                if row.response().clicked() {
+                    clicked = Some(index);
+                }
+            });
+        });
+        if let Some(row) = clicked {
+            let modifiers = ui.input(|i| i.modifiers);
+            self.select(row, modifiers);
+        }
+    }
+
+    /// Instead of a photograph, while there is none: what to do first.
+    fn first_steps(&mut self, ui: &mut egui::Ui) {
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() / 2.0 - 60.0).max(0.0));
+            ui.set_max_width(440.0);
+            if self.settings.serial_port.is_none() {
+                ui.heading(self.t("Connect the dome"));
+                ui.label(self.t("Choose the port its controller is plugged into."));
+                ui.add_space(8.0);
+                if theme::primary_button(ui, self.t("Choose the port"), true).clicked() {
+                    self.open_preferences();
+                }
+            } else {
+                ui.heading(self.t("Ready to photograph"));
+                ui.label(
+                    self.t(
+                        "Open the folder your camera software saves to, then take all pictures.",
+                    ),
+                );
+            }
+        });
     }
 
     fn show_dialog(&mut self, ctx: &egui::Context) {
@@ -788,30 +882,39 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::Panel::top("menu").show(ui, |ui| self.menu(ui));
-        egui::Panel::top("directory").show(ui, |ui| {
-            ui.add_space(4.0);
-            self.directory_row(ui);
-            ui.add_space(4.0);
-        });
-        egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
-        egui::Panel::bottom("buttons").show(ui, |ui| {
-            ui.add_space(6.0);
-            self.buttons(ui);
-            ui.add_space(6.0);
-        });
-        egui::Panel::left("table")
-            .default_size(300.0)
-            .min_size(200.0)
+        let bar = |vertical| {
+            egui::Frame::new()
+                .fill(theme::PANEL)
+                .inner_margin(egui::Margin::symmetric(14, vertical))
+        };
+        egui::Panel::top("top")
+            .frame(bar(6))
+            .show(ui, |ui| self.top_bar(ui));
+        egui::Panel::bottom("actions")
+            .frame(bar(12))
             .show(ui, |ui| {
-                // Shots can land in a subfolder of the directory above, so where they are
-                // really going has its own line.
-                if let Some(directory) = &self.capture_directory {
-                    ui.label(directory.display().to_string());
-                }
+                // The height of the buttons, which come and go.
+                ui.allocate_ui(egui::vec2(ui.available_width(), 34.0), |ui| {
+                    self.actions(ui)
+                });
+            });
+        egui::Panel::left("shots")
+            .frame(bar(14))
+            .default_size(300.0)
+            .min_size(220.0)
+            .show(ui, |ui| {
+                self.dome(ui);
+                ui.add_space(8.0);
                 self.table(ui);
             });
-        egui::CentralPanel::default().show(ui, |ui| self.preview.ui(ui, self.language()));
+        let stage = egui::Frame::new().fill(theme::STAGE).inner_margin(20);
+        egui::CentralPanel::default().frame(stage).show(ui, |ui| {
+            if self.preview.is_empty() {
+                self.first_steps(ui);
+            } else {
+                self.preview.ui(ui, self.language());
+            }
+        });
         self.show_dialog(ui.ctx());
     }
 

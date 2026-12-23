@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use ptmgenerator3_core::lights::light_vectors;
 use ptmgenerator3_core::ptm::Ptm;
 use serde_json::json;
@@ -157,7 +157,8 @@ fn from_the_first_shot_to_the_ptm() {
     assert!(rig.sent().starts_with("<SHOOT,1><SHOOT,2>"));
     assert!(rig.sent().ends_with("<SHOOT,8><OFF>"));
     assert_eq!(window.state().capture_directory, Some(rig.dated()));
-    assert!(window.query_by_label("IMG_0008.PNG").is_some());
+    // In the table and under the photograph.
+    assert_eq!(window.query_all_by_label("IMG_0008.PNG").count(), 2);
 
     // The table is where the photographs are, and opening the folder shows it again.
     let saved = read_csv(&rig.dated().join(CSV_NAME)).unwrap();
@@ -203,10 +204,11 @@ fn trying_it_without_hardware_leaves_no_table_behind() {
     });
     assert_eq!(filenames(window.state()), ["-", "-"]);
     assert!(!rig.root.path().join(CSV_NAME).exists());
-    click(&mut window, "Generate PTM");
-    assert!(window.query_by_label("No images to process.").is_some());
-    click(&mut window, "OK");
-    assert!(window.state().dialogs.is_empty());
+    let generate = window.get_by_role_and_label(egui::accesskit::Role::Button, "Generate PTM");
+    assert!(
+        generate.accesskit_node().is_disabled(),
+        "there is nothing to fit"
+    );
 }
 
 #[test]
@@ -293,6 +295,8 @@ fn pause_continue_and_stop() {
             .query_by_label("A capture is running. Stop it and quit?")
             .is_some()
     );
+    let cancel = window.get_by_role_and_label(egui::accesskit::Role::Button, "Cancel");
+    assert!(cancel.is_focused(), "Enter must not end the capture");
     click(&mut window, "Cancel");
 
     click(&mut window, "Stop");
@@ -349,4 +353,46 @@ fn about_can_be_opened_and_closed() {
     );
     click(&mut window, "OK");
     assert!(window.state().dialogs.is_empty());
+}
+
+#[test]
+fn a_lamp_on_the_dome_selects_its_shot() {
+    let rig = Rig::new();
+    let mut window = rig.window(json!({}));
+    window.state_mut().slots = (0..50).map(CaptureSlot::missing).collect();
+    window.run_steps(2);
+    let dome = window.get_by_label("Dome").rect();
+    let radius = dome.width() / 2.0 - dome.width() / 30.0 * 1.6;
+    let lamp = dome.center() + dome::positions(0)[17] * radius;
+    window.hover_at(lamp);
+    window.run_steps(2);
+    window.drag_at(lamp);
+    window.step();
+    window.drop_at(lamp);
+    window.run_steps(2);
+    assert_eq!(window.state().selected, BTreeSet::from([17]));
+}
+
+#[test]
+fn the_dome_shows_what_became_of_each_shot() {
+    let rig = Rig::new();
+    let mut window = rig.window(json!({"Number_of_LEDs": 5}));
+    let app = window.state_mut();
+    let photograph = |led| CaptureSlot::captured_at(led, Path::new("/d/a.jpg"));
+    app.slots = vec![photograph(0), CaptureSlot::missing(1), photograph(2)];
+    app.slots[2].include = false;
+    app.handle(Event::Step {
+        led: 3,
+        event: StepEvent::Waiting,
+    });
+    let expected = [
+        Lamp::Captured,
+        Lamp::Missing,
+        Lamp::LeftOut,
+        Lamp::Firing,
+        Lamp::Waiting,
+    ];
+    assert_eq!(app.lamps(), expected);
+    app.handle(Event::Stopped);
+    assert_eq!(app.lamps()[3], Lamp::Waiting);
 }

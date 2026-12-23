@@ -17,8 +17,12 @@ First version in Rust, a port of PTMGenerator2.
 - English and Korean, changeable without a restart.
 - Preferences of PTMGenerator2 are taken over on the first start; PTMGenerator2 keeps its own.
 
+- The dome seen from above: which lamp is on, which shots are taken, left out or missing. Click a
+  lamp to select its shot.
+
 ### Changed from PTMGenerator2
 
+- A new look, always dark so that the screen does not light the specimen.
 - The window stays usable while capturing and fitting, and a fit can be cancelled.
 - If the controller stops responding, the run pauses; Continue reconnects and repeats that shot.
 - Closing the window during a capture asks first and turns the LEDs off.
