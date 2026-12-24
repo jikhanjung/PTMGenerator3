@@ -39,6 +39,8 @@ What was decided and why: `devlog/20261223_jikhanjung_001_port_from_ptmgenerator
 - **Looks** come from `theme.rs`. Always dark and untinted grey: the screen is next to the capture,
   and photographs are judged on it. Amber is light and the one next action, blue is selection.
   Only actions that apply now are shown, and one of them is primary.
+- **Graphics** are chosen in `start.rs`, never by the default of wgpu: no Vulkan on Windows. CI has no
+  graphics card, so it cannot notice a driver that crashes; try a release on a real computer.
 - **Texts**: English in the source, Korean in `i18n.rs`. A test fails on a missing or leftover one.
 - `unsafe` is forbidden. No `unwrap`/`expect` outside tests.
 - Set `PTMGENERATOR3_CONFIG_DIR` and `PTMGENERATOR3_DATA_DIR` when running it for a trial, or it

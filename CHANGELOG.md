@@ -6,6 +6,15 @@ convention: breaking changes bump MINOR.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-24
+
+### Fixed
+
+- On Windows the window may not have opened at all. The program now draws with Direct3D 12 or OpenGL
+  instead of Vulkan, which crashes in some graphics drivers, and falls back to drawing without the
+  graphics card.
+- The log says which graphics are being tried, so a driver that crashes leaves a trace.
+
 ## [0.1.0-alpha.1] - 2026-12-24
 
 First version in Rust, a port of PTMGenerator2.

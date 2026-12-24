@@ -6,4 +6,5 @@ mod dome;
 mod fitting;
 mod preview;
 pub mod self_test;
+pub mod start;
 mod theme;

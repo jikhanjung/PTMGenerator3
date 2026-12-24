@@ -5,7 +5,7 @@ members = ["crates/ptmgenerator3-core", "crates/ptmgenerator3"]
 [workspace.package]
 # The one place the version lives (desktop/packaging-release.md §5).
 # crates/ptmgenerator3/tests/version.rs checks that CHANGELOG.md has a section for it.
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 edition = "2024"
 # Minimum supported Rust version: what eframe 0.38 needs. CI builds with it too.
 rust-version = "1.95"

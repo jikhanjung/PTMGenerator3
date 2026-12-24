@@ -3,12 +3,14 @@
 //! `PTMGenerator3 [--version | --self-test DIR]`
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use eframe::egui;
 use ptmgenerator3_app::app::{App, Parts, window_title};
 use ptmgenerator3_app::self_test::SelfTest;
+use ptmgenerator3_app::start;
 use ptmgenerator3_core::identity::APP_NAME;
 use ptmgenerator3_core::logging::log;
 use ptmgenerator3_core::preferences::Preferences;
@@ -71,27 +73,37 @@ fn run(test_directory: Option<PathBuf>) -> ExitCode {
         Ok(icon) => viewport = viewport.with_icon(icon),
         Err(e) => log(&format!("The icon cannot be read: {e}")),
     }
-    let options = eframe::NativeOptions {
-        viewport,
-        ..Default::default()
-    };
-    let result = eframe::run_native(
-        APP_NAME,
-        options,
-        Box::new(move |cc| {
-            let app = App::new(cc, Parts::real(preferences));
-            Ok(match test_directory {
-                Some(directory) => Box::new(SelfTest::new(app, directory)?),
-                None => Box::new(app) as Box<dyn eframe::App>,
-            })
-        }),
-    );
+    // Taken when a window opens.
+    let preferences = RefCell::new(Some(preferences));
+    let opened = || preferences.borrow().is_none();
+    let result = start::run(opened, |wgpu_options| {
+        let options = eframe::NativeOptions {
+            viewport: viewport.clone(),
+            renderer: eframe::Renderer::Wgpu,
+            wgpu_options,
+            ..Default::default()
+        };
+        eframe::run_native(
+            APP_NAME,
+            options,
+            Box::new(|cc| {
+                let preferences = preferences.take().ok_or("the window was open before")?;
+                let app = App::new(cc, Parts::real(preferences));
+                Ok(match &test_directory {
+                    Some(directory) => Box::new(SelfTest::new(app, directory.clone())?),
+                    None => Box::new(app) as Box<dyn eframe::App>,
+                })
+            }),
+        )
+    });
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             log(&format!("The window could not be opened: {e}"));
             if !testing {
-                show_error(&format!("The window could not be opened: {e}"));
+                show_error(&format!(
+                    "The window could not be opened. A newer graphics driver may help.\n\n{e}"
+                ));
             }
             ExitCode::FAILURE
         }

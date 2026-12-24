@@ -22,6 +22,7 @@ path = "src/main.rs"
 eframe = "0.38"
 egui_extras = "0.38"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+log = "0.4"
 ptmgenerator3-core = { path = "../ptmgenerator3-core" }
 rfd = "0.18.0"
 

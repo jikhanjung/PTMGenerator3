@@ -3322,12 +3322,13 @@ dependencies = [
 
 [[package]]
 name = "ptmgenerator3"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "eframe",
  "egui_extras",
  "egui_kittest",
  "image",
+ "log",
  "ptmgenerator3-core",
  "rfd",
  "serde_json",
@@ -3337,7 +3338,7 @@ dependencies = [
 
 [[package]]
 name = "ptmgenerator3-core"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "chrono",
  "csv",
