@@ -41,6 +41,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Source: "{{ROOT}}\dist\PTMGenerator3.exe"; DestDir: "{app}"
 Source: "{{ROOT}}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 Source: "{{ROOT}}\assets\fonts\Pretendard-LICENSE.txt"; DestDir: "{app}"
+Source: "{{ROOT}}\licenses\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"
 
 [Icons]
 Name: "{userprograms}\PaleoBytes\PTMGenerator3"; Filename: "{app}\PTMGenerator3.exe"

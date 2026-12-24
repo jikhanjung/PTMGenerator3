@@ -41,6 +41,9 @@ What was decided and why: `devlog/20261223_jikhanjung_001_port_from_ptmgenerator
   Only actions that apply now are shown, and one of them is primary.
 - **Graphics** are chosen in `start.rs`, never by the default of wgpu: no Vulkan on Windows. CI has no
   graphics card, so it cannot notice a driver that crashes; try a release on a real computer.
+- **Licences**: after a change to `Cargo.lock`, `.github/check-licenses.sh` says whether
+  `licenses/THIRD-PARTY-LICENSES.txt` has to be made again, and how.
+- This repository is public: no names or details of private projects or servers in the records.
 - **Texts**: English in the source, Korean in `i18n.rs`. A test fails on a missing or leftover one.
 - `unsafe` is forbidden. No `unwrap`/`expect` outside tests.
 - Set `PTMGENERATOR3_CONFIG_DIR` and `PTMGENERATOR3_DATA_DIR` when running it for a trial, or it

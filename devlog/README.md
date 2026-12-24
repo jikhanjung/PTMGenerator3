@@ -12,3 +12,4 @@ plans. `author` is the lower-case account name, `title` English snake_case, numb
 - [20261223_jikhanjung_002_ui_redesign.md](20261223_jikhanjung_002_ui_redesign.md): 화면 재설계: 돔 지도, 어두운 무채색, 지금 할 수 있는 동작만
 - [20261224_jikhanjung_003_first_prerelease.md](20261224_jikhanjung_003_first_prerelease.md): 첫 pre-release, artifact 한도 때문에 설치 파일을 캐시로 넘김
 - [20261224_jikhanjung_004_window_not_opening_on_windows.md](20261224_jikhanjung_004_window_not_opening_on_windows.md): Windows 에서 창이 뜨지 않음, Vulkan 을 쓰지 않게 함
+- [20261224_jikhanjung_005_public_repository.md](20261224_jikhanjung_005_public_repository.md): 저장소 공개, 라이브러리 라이선스 문구

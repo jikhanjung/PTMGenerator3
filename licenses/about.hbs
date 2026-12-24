@@ -1,0 +1,18 @@
+Third-party software in PTMGenerator3 for Windows
+
+PTMGenerator3 is under the MIT License (LICENSE.txt). It contains the libraries below, each under
+its own licence. Their source code is at https://crates.io/crates/NAME/VERSION. The font Pretendard
+is under the SIL Open Font License (Pretendard-LICENSE.txt). The Rust standard library, by the Rust
+Project contributors, is under the MIT License or the Apache License 2.0; both are below.
+{{#each licenses}}
+
+================================================================================
+{{{name}}}
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+--------------------------------------------------------------------------------
+
+{{{text}}}
+{{/each}}

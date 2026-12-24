@@ -12,7 +12,6 @@ Open items only. Delete an item when it is done (record it in the devlog).
 - Install next to a real PTMGenerator2 and check that its preferences are taken over and left alone.
 - Compare a `.ptm` from a real capture with PTMGenerator2's for the same photographs. JPEG decoders
   may differ by a level; from identical pixels the files are identical.
-- Third-party licence texts for the crates in the binary, before a public release.
 - Branch protection on `main` requiring `test`, once CI is green.
 
 ## Later

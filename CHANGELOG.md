@@ -15,6 +15,10 @@ convention: breaking changes bump MINOR.
   graphics card.
 - The log says which graphics are being tried, so a driver that crashes leaves a trace.
 
+### Added
+
+- The licences of the libraries in the program are installed with it.
+
 ## [0.1.0-alpha.1] - 2026-12-24
 
 First version in Rust, a port of PTMGenerator2.

@@ -34,4 +34,5 @@ The controller firmware is `PTMController/` in the PTMGenerator repository.
 ## License
 
 MIT. See `LICENSE`. The bundled font, Pretendard, is under the SIL Open Font License
-(`assets/fonts/Pretendard-LICENSE.txt`).
+(`assets/fonts/Pretendard-LICENSE.txt`). The libraries in the Windows program and their licences are in
+`licenses/THIRD-PARTY-LICENSES.txt`.
