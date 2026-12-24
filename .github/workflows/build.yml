@@ -72,11 +72,23 @@ jobs:
           if (-not ($output -match "self-test PASSED")) { exit 1 }
       - uses: actions/upload-artifact@v7
         if: always()
+        # Only for looking at; a full artifact quota must not stop a release.
+        continue-on-error: true
         with:
           name: screens
           path: screens/
           retention-days: 3
+      # A release takes the installer from the cache: the artifact quota is shared by all private
+      # repositories of the account, and was full at the first release (devlog 003).
+      - name: Hand the installer to release.yml
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/save@v6
+        with:
+          path: dist
+          key: installer-${{ github.run_id }}-${{ github.run_attempt }}
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: installer
           path: dist/*_Installer.exe
