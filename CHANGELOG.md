@@ -6,7 +6,7 @@ convention: breaking changes bump MINOR.
 
 ## [Unreleased]
 
-## [0.1.0-alpha.1] - unreleased
+## [0.1.0-alpha.1] - 2026-12-24
 
 First version in Rust, a port of PTMGenerator2.
 
@@ -16,7 +16,6 @@ First version in Rust, a port of PTMGenerator2.
 - The built-in PTM fitter, using all processor cores. From the same pixels its files are identical to PTMGenerator2's.
 - English and Korean, changeable without a restart.
 - Preferences of PTMGenerator2 are taken over on the first start; PTMGenerator2 keeps its own.
-
 - The dome seen from above: which lamp is on, which shots are taken, left out or missing. Click a
   lamp to select its shot.
 
